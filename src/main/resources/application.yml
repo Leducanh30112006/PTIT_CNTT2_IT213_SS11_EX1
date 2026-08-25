@@ -1,0 +1,54 @@
+server:
+  port: 8081
+
+spring:
+  application:
+    name: rikkeipay-assistant-tracing-service
+  ai:
+    openai:
+      api-key: demo-openai-key-for-rikkeipay
+      base-url: https://openrouter.ai/api/v1
+      chat:
+        options:
+          model: google/gemini-2.5-flash
+
+# Cấu hình Distributed Tracing & OpenTelemetry OTLP Exporter kết nối Langfuse
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus,metrics
+  tracing:
+    enabled: true
+    sampling:
+      probability: 1.0 # Sample 100% traces cho môi trường test/dev, 0.1 cho high-traffic prod
+  otlp:
+    tracing:
+      endpoint: http://localhost:3000/api/public/otel/v1/traces
+      headers:
+        # Basic Auth: Base64(pk-lf-rikkeipay-public-key:sk-lf-rikkeipay-secret-key)
+        Authorization: "Basic cGstbGYtcmlra2VpcGF5LXB1YmxpYy1rZXk6c2stbGYtcmlra2VpcGF5LXNlY3JldC1rZXk="
+      timeout: 30s
+      compression: gzip
+
+# Cấu hình OpenTelemetry Batch Span Processor an toàn (Phòng thủ chống nghẽn / Non-blocking)
+opentelemetry:
+  tracing:
+    batch-processor:
+      max-queue-size: 2048         # Kích thước hàng đợi tối đa trong RAM trước khi kích hoạt Drop Span
+      schedule-delay: 5000ms       # Khoảng thời gian trì hoãn giữa các đợt export batch (5 giây)
+      max-export-batch-size: 512   # Số lượng Span tối đa được xuất trong 1 mẻ (batch)
+      export-timeout: 30000ms      # Thời gian chờ tối đa cho 1 batch export (30 giây)
+
+langfuse:
+  host: http://localhost:3000
+  public-key: pk-lf-rikkeipay-public-key
+  secret-key: sk-lf-rikkeipay-secret-key
+  project-id: rikkeipay-assistant
+
+logging:
+  level:
+    root: INFO
+    com.example.ptit_cntt2_it213_ss11_ex1: DEBUG
+    io.opentelemetry: INFO
+    org.springframework.ai: INFO
